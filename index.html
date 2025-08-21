@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SRTT (タップ版)</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="container">
+        <h1>シリアル反応時間課題 (タップ版)</h1>
+        <div id="instructions">
+            <p>画面に4つの四角が表示されます。いずれか一つが光るので、光った四角をできるだけ速く、正確にタップしてください。</p>
+            <p>準備ができたら下のボタンを押して開始してください。</p>
+        </div>
+        <div id="stimuli-container">
+            <div class="stimulus-box" id="stimulus-0"></div>
+            <div class="stimulus-box" id="stimulus-1"></div>
+            <div class="stimulus-box" id="stimulus-2"></div>
+            <div class="stimulus-box" id="stimulus-3"></div>
+        </div>
+        <button id="start-button">開始</button>
+        <div id="results"></div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
