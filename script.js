@@ -1,9 +1,11 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // --- 実験設定 (変更なし) ---
+    // --- 実験設定 ---
     const sequence = [2, 0, 3, 1, 2, 3, 0, 1, 3, 2, 1, 0];
     const trialsPerBlock = 36;
     const epochSize = 12;
     const blockStructure = ['practice', 'sequence', 'sequence', 'random', 'sequence'];
+    const keyMapping = { 'd': 0, 'f': 1, 'j': 2, 'k': 3 };
+    const validKeys = Object.keys(keyMapping);
     const ISI = 250;
     const TIMEOUT_DURATION = 2000;
 
@@ -13,7 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const instructionsDiv = document.getElementById('instructions');
     const resultsDiv = document.getElementById('results');
 
-    // --- 状態変数 (変更なし) ---
+    // --- 状態変数 ---
     let currentBlockIndex = 0;
     let currentTrialInBlock = 0;
     let currentStimulusIndex = -1;
@@ -24,13 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- イベントリスナー ---
     startButton.addEventListener('click', startGame);
-    
-    // ★★★ 修正点：キーボード入力の代わりにタップ（クリック）イベントを設定 ★★★
-    stimuli.forEach((box, index) => {
-        box.addEventListener('click', () => {
-            handleTap(index);
-        });
-    });
+    document.addEventListener('keydown', handleKeyPress);
 
     // --- 主要関数 ---
     function startGame() {
@@ -75,7 +71,6 @@ document.addEventListener('DOMContentLoaded', () => {
             runBlock();
             return;
         }
-        stimuli.forEach(box => box.classList.remove('active'));
 
         const blockType = blockStructure[currentBlockIndex];
         const blockKey = `block_${currentBlockIndex}_${blockType}`;
@@ -85,6 +80,8 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             currentStimulusIndex = blockData[blockKey].randomSequence[currentTrialInBlock];
         }
+        
+        stimuli.forEach(box => box.classList.remove('active'));
         
         setTimeout(() => {
             if (!experimentActive) return;
@@ -96,17 +93,19 @@ document.addEventListener('DOMContentLoaded', () => {
         currentTrialInBlock++;
     }
 
-    // ★★★ 修正点：キー入力処理をタップ処理関数に置き換え ★★★
-    function handleTap(tappedIndex) {
-        if (!experimentActive || startTime === 0) return;
+    function handleKeyPress(e) {
+        if (!experimentActive || startTime === 0 || !validKeys.includes(e.key)) return;
 
+        // ★★★ 修正点3：キー入力時に即座に光を消す ★★★
+        stimuli[currentStimulusIndex].classList.remove('active');
         clearTimeout(trialTimeoutId);
 
+        const pressedIndex = keyMapping[e.key];
         const rt = performance.now() - startTime;
         const blockType = blockStructure[currentBlockIndex];
         const blockKey = `block_${currentBlockIndex}_${blockType}`;
 
-        if (tappedIndex === currentStimulusIndex) {
+        if (pressedIndex === currentStimulusIndex) {
             blockData[blockKey].rts.push(rt);
         } else {
             blockData[blockKey].errors++;
@@ -118,6 +117,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function handleMiss() {
         if (!experimentActive) return;
+
+        // ★★★ 修正点3：タイムアウト時にも光を消す ★★★
+        stimuli[currentStimulusIndex].classList.remove('active');
         
         const blockType = blockStructure[currentBlockIndex];
         const blockKey = `block_${currentBlockIndex}_${blockType}`;
@@ -137,7 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
         startButton.textContent = 'もう一度試す';
     }
 
-    // --- 結果分析関数 (変更なし) ---
+    // --- 結果分析関数 ---
     const median = arr => {
         if (arr.length === 0) return NaN;
         const sorted = [...arr].sort((a, b) => a - b);
@@ -156,14 +158,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function showDetailedResults() {
         let resultsHTML = '<h2>詳細分析結果</h2>';
+        // ★★★ 修正点2：テーブルヘッダーから「タイプ」を削除 ★★★
         resultsHTML += '<h3>学習曲線データ (エポック毎の反応時間中央値 [ms])</h3>';
-        resultsHTML += `<table>
-            <tr><th>ブロック</th><th>タイプ</th><th>エポック1</th><th>エポック2</th><th>エポック3</th><th>エラー率</th></tr>`;
+        resultsHTML += `<table border="1">
+            <tr><th>ブロック</th><th>エポック1</th><th>エポック2</th><th>エポック3</th><th>エラー率</th></tr>`;
         
         const epochData = {};
         for (let i = 0; i < blockStructure.length; i++) {
             const blockType = blockStructure[i];
-            if (blockType === 'practice') continue;
+            
+            // ★★★ 修正点1：練習ブロックをスキップする条件を削除 ★★★
+            // if (blockType === 'practice') continue; // ← この行を削除
+
             const blockKey = `block_${i}_${blockType}`;
             const data = blockData[blockKey];
             if (!data) continue;
@@ -172,19 +178,20 @@ document.addEventListener('DOMContentLoaded', () => {
             epochData[blockKey] = epochMedians;
             const errorRate = ((data.errors + data.misses) / trialsPerBlock) * 100;
 
+            // ★★★ 修正点2：テーブル行からブロックタイプを削除 ★★★
             resultsHTML += `<tr>
                 <td>${i + 1}</td>
-                <td>${blockType}</td>
                 <td>${!isNaN(epochMedians[0]) ? epochMedians[0].toFixed(1) : 'N/A'}</td>
                 <td>${!isNaN(epochMedians[1]) ? epochMedians[1].toFixed(1) : 'N/A'}</td>
-                <td>${!isNaN(epochMedians[2]) ? epochMedians[2].toFixed(1) : 'N/A'}</td>
+                <td>${!isNaN(epochMedians[2]) ? epochMedians[1].toFixed(1) : 'N/A'}</td>
                 <td>${errorRate.toFixed(1)}%</td>
             </tr>`;
         }
         resultsHTML += '</table><br>';
-        
+        /*
         resultsHTML += '<h3>学習効果の評価</h3>';
         
+        // 解析部分は練習ブロック（ブロック0）を含まないようにキーを調整
         const block1Epochs = epochData['block_1_sequence'];
         const block2Epochs = epochData['block_2_sequence'];
         const block3Epochs = epochData['block_3_random'];
@@ -216,7 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
         }
-        
+        */
         resultsDiv.innerHTML = resultsHTML;
     }
 });
